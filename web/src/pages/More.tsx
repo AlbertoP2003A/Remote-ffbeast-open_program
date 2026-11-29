@@ -10,6 +10,12 @@ const ITEMS: Array<{
   description: string;
 }> = [
   {
+    to: "/cockpit",
+    icon: "wheel",
+    title: "Cockpit",
+    description: "Volante, pedales y torque en una vista limpia para el móvil.",
+  },
+  {
     to: "/monitoring",
     icon: "chart",
     title: "Monitor en vivo",
@@ -44,7 +50,7 @@ const ITEMS: Array<{
 export function More(): React.ReactElement {
   return (
     <>
-      <PageHeader title="Más" subtitle="Todo lo que no cabe en la barra inferior." />
+      <PageHeader title="Más" subtitle="Accesos directos y todo lo que no cabe en la barra inferior." />
       <div className="tiles">
         {ITEMS.map((item) => (
           <Link key={item.to} to={item.to} className="tile">

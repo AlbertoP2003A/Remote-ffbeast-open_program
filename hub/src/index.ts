@@ -11,6 +11,7 @@ import { MockFactory } from "./hid/mock.js";
 import { JoystickDevice, MockJoystick } from "./hid/joystick.js";
 import { WheelDevice } from "./hid/driver.js";
 import { ProfileStore } from "./domain/profiles.js";
+import { CockpitStore } from "./domain/cockpit.js";
 import { ConflictMonitor } from "./domain/conflict.js";
 import { Auth } from "./server/auth.js";
 import { createHubServer } from "./server/http.js";
@@ -35,6 +36,7 @@ async function main(): Promise<void> {
     ? new MockJoystick()
     : new JoystickDevice(log.child("joystick"));
   const profiles = new ProfileStore(dataDir, log);
+  const cockpit = new CockpitStore(dataDir, log);
   const conflict = new ConflictMonitor({
     processes: config.conflictProcesses,
     log: log.child("conflict"),
@@ -60,6 +62,7 @@ async function main(): Promise<void> {
     device,
     joystick,
     profiles,
+    cockpit,
     conflict,
     log: log.child("http"),
     webRoot,

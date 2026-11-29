@@ -19,7 +19,9 @@ import {
   wsUrl,
 } from "./api";
 import { publishLive } from "./live";
+import { DEFAULT_COCKPIT } from "./cockpitImage";
 import type {
+  CockpitConfig,
   DeviceSettings,
   FieldDef,
   HubStatus,
@@ -52,6 +54,8 @@ export interface HubContextValue {
   profiles: Profile[];
   session: SessionInfo | null;
   notices: Notice[];
+  /** Preferencias visuales compartidas del Cockpit; null mientras no se cargan. */
+  cockpit: CockpitConfig | null;
 
   setField(name: string, value: number, index?: number): Promise<void>;
   applySettings(
@@ -76,6 +80,12 @@ export interface HubContextValue {
   clearToken(): void;
   fetchToken(): Promise<string>;
   regenerateToken(): Promise<string>;
+  refreshCockpit(): Promise<void>;
+  saveCockpit(
+    patch: { zoom?: number; angle?: number; image?: string },
+    options?: { silent?: boolean },
+  ): Promise<void>;
+  clearCockpitImage(): Promise<void>;
   notify(message: string, kind?: NoticeKind): void;
   dismissNotice(id: number): void;
 }
@@ -99,6 +109,7 @@ export function HubProvider({ children }: { children: React.ReactNode }): React.
   const [config, setConfig] = useState<PublicConfig | null>(null);
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [session, setSession] = useState<SessionInfo | null>(null);
+  const [cockpit, setCockpit] = useState<CockpitConfig | null>(null);
   const [notices, setNotices] = useState<Notice[]>([]);
 
   const settingsRef = useRef<DeviceSettings | null>(null);
@@ -483,6 +494,51 @@ export function HubProvider({ children }: { children: React.ReactNode }): React.
     return res.token;
   }, [notify]);
 
+  // La foto se carga solo al entrar en Cockpit, no en el arranque de la app.
+  const refreshCockpit = useCallback(async () => {
+    try {
+      const res = await apiGet<{ cockpit: CockpitConfig }>("/api/cockpit");
+      setCockpit(res.cockpit);
+    } catch (error) {
+      // Un hub antiguo no tiene la ruta: la vista sigue funcionando con el
+      // volante por defecto.
+      if (error instanceof ApiError && error.status === 404) {
+        setCockpit(DEFAULT_COCKPIT);
+        return;
+      }
+      if (!handleUnauthorized(error)) notify(errorMessage(error), "error");
+      throw error;
+    }
+  }, [handleUnauthorized, notify]);
+
+  const saveCockpit = useCallback(
+    async (
+      patch: { zoom?: number; angle?: number; image?: string },
+      options?: { silent?: boolean },
+    ) => {
+      try {
+        const res = await apiPost<{ cockpit: CockpitConfig }>("/api/cockpit", patch);
+        setCockpit(res.cockpit);
+        if (!options?.silent) notify("Cockpit actualizado", "success");
+      } catch (error) {
+        if (!handleUnauthorized(error)) notify(errorMessage(error), "error");
+        throw error;
+      }
+    },
+    [handleUnauthorized, notify],
+  );
+
+  const clearCockpitImage = useCallback(async () => {
+    try {
+      const res = await apiDelete<{ cockpit: CockpitConfig }>("/api/cockpit/wheel");
+      setCockpit(res.cockpit);
+      notify("Foto del volante eliminada", "success");
+    } catch (error) {
+      if (!handleUnauthorized(error)) notify(errorMessage(error), "error");
+      throw error;
+    }
+  }, [handleUnauthorized, notify]);
+
   const value = useMemo<HubContextValue>(
     () => ({
       authState,
@@ -496,6 +552,7 @@ export function HubProvider({ children }: { children: React.ReactNode }): React.
       profiles,
       session,
       notices,
+      cockpit,
       setField,
       applySettings,
       runCommand,
@@ -512,6 +569,9 @@ export function HubProvider({ children }: { children: React.ReactNode }): React.
       clearToken,
       fetchToken,
       regenerateToken,
+      refreshCockpit,
+      saveCockpit,
+      clearCockpitImage,
       notify,
       dismissNotice,
     }),
@@ -527,6 +587,7 @@ export function HubProvider({ children }: { children: React.ReactNode }): React.
       profiles,
       session,
       notices,
+      cockpit,
       setField,
       applySettings,
       runCommand,
@@ -543,6 +604,9 @@ export function HubProvider({ children }: { children: React.ReactNode }): React.
       clearToken,
       fetchToken,
       regenerateToken,
+      refreshCockpit,
+      saveCockpit,
+      clearCockpitImage,
       notify,
       dismissNotice,
     ],

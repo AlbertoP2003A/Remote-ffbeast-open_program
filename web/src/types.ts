@@ -159,6 +159,14 @@ export interface Profile {
   deviceSettings: DeviceSettings;
 }
 
+export interface CockpitConfig {
+  zoom: number;
+  angle: number;
+  /** Data URL de la foto, o null para usar el volante por defecto. */
+  image: string | null;
+  updatedAt: string | null;
+}
+
 export interface PublicConfig {
   port: number;
   readOnly: boolean;

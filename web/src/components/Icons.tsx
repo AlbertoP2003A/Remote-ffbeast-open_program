@@ -124,6 +124,14 @@ const PATHS = {
   ),
   download: <path d="M12 3v12M7 10l5 5 5-5M4 21h16" />,
   upload: <path d="M12 21V9M7 14l5-5 5 5M4 3h16" />,
+  image: (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <circle cx="9" cy="10" r="1.6" />
+      <path d="M21 16l-5-5-4 4-2-2-5 5" />
+    </>
+  ),
+  expand: <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />,
   back: <path d="M15 18l-6-6 6-6" />,
   wheel: (
     <>

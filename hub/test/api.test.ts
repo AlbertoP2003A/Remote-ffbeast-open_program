@@ -11,8 +11,10 @@ import { MockFactory } from "../src/hid/mock.js";
 import { MockJoystick } from "../src/hid/joystick.js";
 import { WheelDevice } from "../src/hid/driver.js";
 import { ProfileStore } from "../src/domain/profiles.js";
+import { CockpitStore } from "../src/domain/cockpit.js";
 import { ConflictMonitor } from "../src/domain/conflict.js";
 import { Auth } from "../src/server/auth.js";
+import { VERSION } from "../src/config.js";
 import {
   canDisableReadOnly,
   createHubServer,
@@ -74,6 +76,7 @@ beforeAll(async () => {
   await waitFor(() => device.connected && device.getSettings() !== null);
 
   const profiles = new ProfileStore(dir, log);
+  const cockpit = new CockpitStore(dir, log);
   conflict = new ConflictMonitor({ processes: [], log });
   const auth = new Auth(TOKEN);
   hub = createHubServer({
@@ -82,6 +85,7 @@ beforeAll(async () => {
     device,
     joystick,
     profiles,
+    cockpit,
     conflict,
     log,
     webRoot: path.resolve(process.cwd(), "..", "web", "dist"),
@@ -106,7 +110,7 @@ describe("API HTTP", () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as { ok: boolean; version: string };
     expect(body.ok).toBe(true);
-    expect(body.version).toBe("1.0.0");
+    expect(body.version).toBe(VERSION);
   });
 
   it("status exige token", async () => {
@@ -460,6 +464,70 @@ describe("API HTTP", () => {
   it("404 en ruta API desconocida", async () => {
     const res = await api("/api/no-existe");
     expect(res.status).toBe(404);
+  });
+
+  it("guarda la vista Cockpit compartida y la foto del volante", async () => {
+    const initial = await api("/api/cockpit");
+    expect(initial.status).toBe(200);
+    const initialBody = (await initial.json()) as {
+      cockpit: { zoom: number; angle: number; image: string | null };
+    };
+    expect(initialBody.cockpit.zoom).toBe(1);
+    expect(initialBody.cockpit.angle).toBe(0);
+    expect(initialBody.cockpit.image).toBeNull();
+
+    const prefs = await api("/api/cockpit", {
+      method: "POST",
+      body: JSON.stringify({ zoom: 1.4, angle: 12.5 }),
+    });
+    expect(prefs.status).toBe(200);
+    const prefsBody = (await prefs.json()) as {
+      cockpit: { zoom: number; angle: number };
+    };
+    expect(prefsBody.cockpit.zoom).toBe(1.4);
+    expect(prefsBody.cockpit.angle).toBe(12.5);
+
+    const png =
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+    const uploaded = await api("/api/cockpit", {
+      method: "POST",
+      body: JSON.stringify({ image: png }),
+    });
+    expect(uploaded.status).toBe(200);
+    const uploadedBody = (await uploaded.json()) as {
+      cockpit: { image: string | null; zoom: number };
+    };
+    expect(uploadedBody.cockpit.zoom).toBe(1.4);
+    expect(uploadedBody.cockpit.image?.startsWith("data:image/png;base64,")).toBe(true);
+
+    const cleared = await api("/api/cockpit/wheel", { method: "DELETE" });
+    expect(cleared.status).toBe(200);
+    const clearedBody = (await cleared.json()) as {
+      cockpit: { image: string | null; zoom: number; angle: number };
+    };
+    expect(clearedBody.cockpit.image).toBeNull();
+    expect(clearedBody.cockpit.zoom).toBe(1.4);
+    expect(clearedBody.cockpit.angle).toBe(12.5);
+  });
+
+  it("rechaza preferencias y fotos inválidas en Cockpit", async () => {
+    const badZoom = await api("/api/cockpit", {
+      method: "POST",
+      body: JSON.stringify({ zoom: 9 }),
+    });
+    expect(badZoom.status).toBe(422);
+
+    const svg = `data:image/svg+xml;base64,${Buffer.from("<svg/>").toString("base64")}`;
+    const badImage = await api("/api/cockpit", {
+      method: "POST",
+      body: JSON.stringify({ image: svg }),
+    });
+    expect(badImage.status).toBe(422);
+  });
+
+  it("Cockpit exige token", async () => {
+    const res = await fetch(`${base}/api/cockpit`);
+    expect(res.status).toBe(401);
   });
 
   it("aplica rate limit", async () => {

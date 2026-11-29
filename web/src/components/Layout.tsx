@@ -16,6 +16,7 @@ interface NavItem {
 
 const NAV: NavItem[] = [
   { to: "/", label: "Dashboard", icon: "dashboard", end: true },
+  { to: "/cockpit", label: "Cockpit", icon: "wheel" },
   { to: "/effects", label: "Efectos", icon: "effects" },
   { to: "/hardware", label: "Hardware", icon: "hardware" },
   { to: "/profiles", label: "Perfiles", icon: "profiles" },
@@ -28,6 +29,7 @@ const NAV: NavItem[] = [
 
 const BOTTOM: NavItem[] = [
   { to: "/", label: "Inicio", icon: "dashboard", end: true },
+  { to: "/cockpit", label: "Cockpit", icon: "wheel" },
   { to: "/effects", label: "Efectos", icon: "effects" },
   { to: "/hardware", label: "Hardware", icon: "hardware" },
   { to: "/profiles", label: "Perfiles", icon: "profiles" },

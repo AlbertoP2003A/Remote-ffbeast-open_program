@@ -14,6 +14,7 @@ use tokio::net::TcpListener;
 use ffbeast_hub::config::{
     app_data_dir, load_config, save_config, LogLevel, VERSION,
 };
+use ffbeast_hub::domain::cockpit::CockpitStore;
 use ffbeast_hub::domain::conflict::ConflictMonitor;
 use ffbeast_hub::domain::profiles::ProfileStore;
 use ffbeast_hub::hid::driver::WheelDevice;
@@ -167,6 +168,7 @@ fn run(args: Args) -> anyhow::Result<()> {
     conflict.start();
     let device = WheelDevice::start(Arc::clone(&config), log.clone());
     let profiles = ProfileStore::new(&data_dir, log.clone());
+    let cockpit = CockpitStore::new(&data_dir, log.clone());
 
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
@@ -187,6 +189,7 @@ fn run(args: Args) -> anyhow::Result<()> {
         config: Arc::clone(&config),
         device,
         profiles: Arc::new(Mutex::new(profiles)),
+        cockpit: Arc::new(Mutex::new(cockpit)),
         conflict,
         log: log.child("http"),
         started_at: Instant::now(),

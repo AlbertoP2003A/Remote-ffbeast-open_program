@@ -4,7 +4,7 @@ import { useHub } from "../hub";
 import { useLiveState } from "../live";
 import type { FieldDef } from "../types";
 import { FieldRow } from "../components/controls";
-import { pedalPercent } from "../components/PedalPanel";
+import { pedalPercent } from "../pedals";
 import { Banner, Card, EmptyState, PageHeader } from "../components/ui";
 
 function AxisLive({ index }: { index: number }): React.ReactElement | null {

@@ -14,6 +14,10 @@ import { VERSION, appDataDir, configPath, newToken, saveConfig } from "../config
 import type { Auth } from "./auth.js";
 import { RateLimiter } from "./auth.js";
 import type { ProfileStore } from "../domain/profiles.js";
+import {
+  MAX_COCKPIT_BODY_BYTES,
+  type CockpitStore,
+} from "../domain/cockpit.js";
 import type { ConflictMonitor } from "../domain/conflict.js";
 import { lanAddresses, mobileUrl, primaryLanAddress } from "./net.js";
 import { serveStatic } from "./static.js";
@@ -29,6 +33,7 @@ export interface ServerDeps {
   device: WheelDevice;
   joystick: JoystickLike;
   profiles: ProfileStore;
+  cockpit: CockpitStore;
   conflict: ConflictMonitor;
   log: Logger;
   webRoot: string;
@@ -112,7 +117,7 @@ export function createHubServer(deps: ServerDeps): HubServer {
     loopback: boolean,
   ): Promise<void> {
     const method = req.method ?? "GET";
-    const { device, profiles, config, auth } = deps;
+    const { device, profiles, cockpit, config, auth } = deps;
 
     // ------------------------------------------------------------- estado
     if (method === "GET" && path === "/api/status") {
@@ -274,6 +279,39 @@ export function createHubServer(deps: ServerDeps): HubServer {
         throw new HttpError(404, "Perfil no encontrado", "profile_not_found");
       }
       sendJson(res, 200, { ok: true });
+      return;
+    }
+
+    // ------------------------------------------------------------- cockpit
+    // Preferencias visuales compartidas: no tocan el volante, asi que siguen
+    // disponibles en modo solo lectura.
+    if (method === "GET" && path === "/api/cockpit") {
+      sendJson(res, 200, { cockpit: cockpit.get() });
+      return;
+    }
+
+    if (method === "POST" && path === "/api/cockpit") {
+      const body = await readJson(req, MAX_COCKPIT_BODY_BYTES);
+      if (!isRecord(body)) throw new HttpError(400, "Cuerpo inválido", "invalid_body");
+      const patch: { zoom?: number; angle?: number; image?: string } = {};
+      if (body.zoom !== undefined) patch.zoom = Number(body.zoom);
+      if (body.angle !== undefined) patch.angle = Number(body.angle);
+      if (body.image !== undefined) {
+        if (typeof body.image !== "string") {
+          throw new HttpError(
+            422,
+            "La imagen debe ser una cadena data URL",
+            "invalid_cockpit",
+          );
+        }
+        patch.image = body.image;
+      }
+      sendJson(res, 200, { ok: true, cockpit: cockpit.update(patch) });
+      return;
+    }
+
+    if (method === "DELETE" && path === "/api/cockpit/wheel") {
+      sendJson(res, 200, { ok: true, cockpit: cockpit.clearImage() });
       return;
     }
 
@@ -542,14 +580,21 @@ function sendError(res: ServerResponse, error: unknown, log: Logger): void {
   });
 }
 
-async function readJson(req: IncomingMessage): Promise<unknown> {
+async function readJson(
+  req: IncomingMessage,
+  maxBytes = MAX_BODY_BYTES,
+): Promise<unknown> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of req) {
     const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
     size += buffer.length;
-    if (size > MAX_BODY_BYTES) {
-      throw new HttpError(413, "Cuerpo demasiado grande (máx. 64 KB)", "payload_too_large");
+    if (size > maxBytes) {
+      throw new HttpError(
+        413,
+        `Cuerpo demasiado grande (máx. ${Math.round(maxBytes / 1024)} KB)`,
+        "payload_too_large",
+      );
     }
     chunks.push(buffer);
   }

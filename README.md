@@ -29,6 +29,7 @@ el dispositivo simulado:
 - **Botones**: matriz de 32 botones con modos y edición por lotes.
 - **Ejes**: 3 ejes ADC con zonas muertas, suavizado y umbrales.
 - **Pedales**: lectura en vivo de los 3 ejes del joystick y calibración real en el firmware, con asistente de reposo/fondo y guardado en el volante.
+- **Cockpit**: vista visual a pantalla completa con volante, pedales y torque en vivo, y foto del volante personalizable y compartida entre PC y móvil. En móvil usa un layout compacto y, en horizontal, volante, datos y pedales en tres zonas.
 - **Monitor**: gráfica de posición/torque de 30 s, pausa y exportación CSV.
 - **Dynamic dampening** (Effects, offset 14) para firmware 24.1.5+ y licencia PRO.
 - Token, QR, rate limit, modo solo lectura, diagnóstico ZIP y registro.
@@ -79,7 +80,7 @@ y un **QR** para escanear con el móvil.
 El hub Rust se distribuye como instalador **por usuario**, sin administrador:
 
 ```
-dist\FFBeastRemote-Setup-1.2.1.exe
+dist\FFBeastRemote-Setup-1.2.5.exe
 ```
 
 - Instala en `%LOCALAPPDATA%\FFBeast Remote` y crea accesos directos en Inicio
@@ -107,7 +108,7 @@ El instalador y su SHA-256 quedan en `dist\`.
 
 ### Paquete portable
 
-Alternativa sin instalación: `hub-rs\target\ffbeast-hub-1.2.1-win64.zip`
+Alternativa sin instalación: `hub-rs\target\ffbeast-hub-1.2.5-win64.zip`
 contiene `ffbeast-hub.exe`, `start.cmd`, `firewall.ps1`, `README.txt` y
 `LICENSE`. El `.exe` es autónomo (PWA embebida) y comparte configuración con el
 instalador.
@@ -238,11 +239,11 @@ ffbeast-remote/
 │  │     ├─ headers.ts   # CSP y cabeceras de seguridad
 │  │     ├─ net.ts       # elección de IP de LAN
 │  │     └─ static.ts    # PWA con fallback SPA
-│  └─ test/              # códec, auth, seguridad y API (54 tests)
+│  └─ test/              # códec, auth, seguridad, cockpit y API (65 tests)
 ├─ web/                  # PWA React + Vite
-│  ├─ src/pages/         # Dashboard, Efectos, Hardware, Pines, Botones, Ejes,
-│  │                     # Monitor, Perfiles, Más, Ajustes
-│  ├─ src/components/    # Layout, controles, gauge, gráfica, pedales, toasts
+│  ├─ src/pages/         # Dashboard, Cockpit, Efectos, Hardware, Pines, Botones,
+│  │                     # Ejes, Monitor, Perfiles, Más, Ajustes
+│  ├─ src/components/    # Layout, controles, gauge, cockpit, gráfica, pedales, toasts
 │  ├─ src/hub.tsx        # contexto: API + WebSocket + acciones
 │  ├─ src/live.ts        # estado en vivo aislado de React
 │  └─ public/            # manifest e iconos
@@ -278,6 +279,8 @@ Base: `http://<host>:47100`. Autenticación por `Authorization: Bearer <token>`,
 | POST     | `/api/profiles/apply`              | Aplica `{ id }`                                                       |
 | DELETE   | `/api/profiles/:id`                | Borra                                                                 |
 | GET/POST | `/api/profiles/export` · `/import` | Exporta / importa JSON                                                |
+| GET/POST | `/api/cockpit`                     | Vista Cockpit: zoom, ángulo y foto compartida                         |
+| DELETE   | `/api/cockpit/wheel`               | Quita la foto del volante y vuelve al volante por defecto             |
 | GET/POST | `/api/config`                      | Configuración pública: solo lectura, comandos y autostart (Rust)      |
 | GET      | `/api/token`                       | Solo localhost                                                        |
 | POST     | `/api/token/regenerate`            | Solo localhost                                                        |
@@ -324,6 +327,12 @@ la tarea programada de `scripts\install-autostart.ps1`.
 `reboot` y `dfu` están desactivados a propósito. Para habilitarlos, edita el
 archivo con el hub cerrado y reinicia.
 
+La personalización visual del Cockpit se guarda aparte, en
+`%APPDATA%\ffbeast-remote\cockpit.json` (zoom y ángulo) y
+`cockpit-wheel.bin` (foto). Es compartida por todos los dispositivos
+emparejados y no forma parte de los perfiles del volante. La imagen se valida
+en el hub (JPG, PNG o WebP, máximo 2 MB) y nunca sale de la LAN.
+
 ## Seguridad
 
 - Token obligatorio en toda la API (salvo `/api/health`).
@@ -350,13 +359,15 @@ archivo con el hub cerrado y reinicia.
   la UI y la API.
 - `reboot`/`dfu` desactivados; `save` configurable.
 - El token se regenera desde el PC e invalida los móviles emparejados.
+- La foto del Cockpit solo acepta JPG, PNG o WebP, se valida por *magic bytes* y
+  tiene un límite de 2 MB. No se admiten SVG ni contenido ejecutable.
 - Sin telemetría ni acceso a Internet. Todo queda en la LAN.
 
 ## Tests
 
 ```bash
-npm test                    # hub Node (54 pruebas)
-cd hub-rs && cargo test     # hub Rust (11 pruebas)
+npm test                    # hub Node (65 pruebas)
+cd hub-rs && cargo test     # hub Rust (16 pruebas)
 ```
 
 El suite del hub Node cubre:
@@ -366,6 +377,7 @@ El suite del hub Node cubre:
 - Validación de rangos, índices y compatibilidad.
 - Read-back fallido (409) y watchdog de salud tras 3 fallos.
 - Auth, rate limit, perfiles, QR, WebSocket y modo solo lectura.
+- Cockpit: preferencias persistentes, foto válida, borrado y rechazo de formatos.
 - Desactivar fuerzas, bloqueo de escrituras en solo lectura y `readOnly` local.
 - Detección de procesos en conflicto y descarga de diagnóstico sin token.
 

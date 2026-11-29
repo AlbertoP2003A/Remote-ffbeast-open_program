@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex, RwLock};
 use std::time::Instant;
 
 use crate::config::AppConfig;
+use crate::domain::cockpit::CockpitStore;
 use crate::domain::conflict::ConflictMonitor;
 use crate::domain::profiles::ProfileStore;
 use crate::hid::driver::WheelDevice;
@@ -18,6 +19,7 @@ pub struct AppState {
     pub config: Arc<RwLock<AppConfig>>,
     pub device: WheelDevice,
     pub profiles: Arc<Mutex<ProfileStore>>,
+    pub cockpit: Arc<Mutex<CockpitStore>>,
     pub conflict: Arc<ConflictMonitor>,
     pub log: Logger,
     pub started_at: Instant,

@@ -18,6 +18,7 @@ use zip::write::SimpleFileOptions;
 use crate::assets::WebAssets;
 
 use crate::config::{config_path, new_token, save_config, VERSION};
+use crate::domain::cockpit::{CockpitError, CockpitPatch, MAX_COCKPIT_BODY_BYTES};
 use crate::fields;
 use crate::hid::codec::CommandName;
 use crate::hid::types::SettingsGroup;
@@ -61,7 +62,18 @@ pub fn router(state: AppState) -> Router {
         ))
         .layer(DefaultBodyLimit::max(64 * 1024));
 
-    let api = public.merge(private);
+    // La subida de la foto del Cockpit necesita más cuerpo que el resto de la
+    // API. Se aísla para no relajar el límite global de 64 KB.
+    let cockpit = Router::new()
+        .route("/cockpit", get(get_cockpit).post(save_cockpit))
+        .route("/cockpit/wheel", delete(delete_cockpit_image))
+        .route_layer(middleware::from_fn_with_state(
+            state.clone(),
+            require_auth,
+        ))
+        .layer(DefaultBodyLimit::max(MAX_COCKPIT_BODY_BYTES));
+
+    let api = public.merge(private).merge(cockpit);
 
     Router::new()
         .nest("/api", api.clone())
@@ -501,6 +513,56 @@ async fn delete_profile(
         return Err(ApiError::not_found("Perfil no encontrado"));
     }
     Ok(Json(json!({ "ok": true })))
+}
+
+async fn get_cockpit(State(state): State<AppState>) -> Json<Value> {
+    let cockpit = state.cockpit.lock().expect("cockpit lock").get();
+    Json(json!({ "cockpit": cockpit }))
+}
+
+async fn save_cockpit(
+    State(state): State<AppState>,
+    Json(patch): Json<CockpitPatch>,
+) -> Result<Json<Value>, ApiError> {
+    let updated = state
+        .cockpit
+        .lock()
+        .expect("cockpit lock")
+        .update(&patch)
+        .map_err(cockpit_error)?;
+    Ok(Json(json!({ "ok": true, "cockpit": updated })))
+}
+
+async fn delete_cockpit_image(
+    State(state): State<AppState>,
+) -> Result<Json<Value>, ApiError> {
+    let updated = state
+        .cockpit
+        .lock()
+        .expect("cockpit lock")
+        .clear_image()
+        .map_err(cockpit_error)?;
+    Ok(Json(json!({ "ok": true, "cockpit": updated })))
+}
+
+fn cockpit_error(error: CockpitError) -> ApiError {
+    match error {
+        CockpitError::Invalid(message) => ApiError::new(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "invalid_cockpit",
+            message,
+        ),
+        CockpitError::TooLarge(message) => ApiError::new(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "cockpit_image_too_large",
+            message,
+        ),
+        CockpitError::SaveFailed(message) => ApiError::new(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "cockpit_save_failed",
+            message,
+        ),
+    }
 }
 
 async fn get_config(State(state): State<AppState>) -> Json<Value> {

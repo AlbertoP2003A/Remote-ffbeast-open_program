@@ -7,6 +7,7 @@ import { useHub } from "./hub";
 import { Axes } from "./pages/Axes";
 import { Buttons } from "./pages/Buttons";
 import { Dashboard } from "./pages/Dashboard";
+import { Cockpit } from "./pages/Cockpit";
 import { Effects } from "./pages/Effects";
 import { Hardware } from "./pages/Hardware";
 import { Monitoring } from "./pages/Monitoring";
@@ -47,6 +48,7 @@ export default function App(): React.ReactElement {
     <Layout>
       <Routes>
         <Route path="/" element={<Dashboard />} />
+        <Route path="/cockpit" element={<Cockpit />} />
         <Route path="/effects" element={<Effects />} />
         <Route path="/hardware" element={<Hardware />} />
         <Route path="/profiles" element={<Profiles />} />

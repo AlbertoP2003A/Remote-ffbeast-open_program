@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { errorMessage } from "../api";
 import { useHub } from "../hub";
+import { pedalPercent, signedPercent } from "../pedals";
 import type { AdcSettings, JoystickAxes } from "../types";
 import { Banner, Button } from "./ui";
 
@@ -11,19 +12,6 @@ const PEDALS = [
 ] as const;
 
 type PedalKey = (typeof PEDALS)[number]["key"];
-
-/**
- * Porcentaje 0..100 para valores no negativos (compatibilidad con la página
- * Ejes). Los pedales usan `signedPercent` para mostrar el eje HID completo,
- * que va de -32767 a +32767.
- */
-export function pedalPercent(value: number): number {
-  return Math.max(0, Math.min(100, (value / 32767) * 100));
-}
-
-function signedPercent(value: number): number {
-  return Math.max(0, Math.min(100, ((value + 32767) / 65534) * 100));
-}
 
 const HID_MAX = 32767;
 const TEST_ADC_MAX = 8191;
