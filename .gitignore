@@ -8,3 +8,36 @@ logs/
 .env.local
 .DS_Store
 Thumbs.db
+
+# Entornos
+.env.*
+!.env.example
+
+# TypeScript, tests y caches
+*.tsbuildinfo
+coverage/
+.vite/
+.turbo/
+.cache/
+
+# Editores
+.vscode/
+.idea/
+.history/
+
+# Temporales y backups
+*.tmp
+*.temp
+*.bak
+*.orig
+*.rej
+*.swp
+*.swo
+*~
+desktop.ini
+*.stackdump
+
+# Instaladores sueltos fuera de dist/
+*.exe
+*.msi
+*.zip
